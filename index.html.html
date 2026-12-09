@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Lab Rocket Race</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B1230'/%3E%3Cpath d='M5 26 L27 8' stroke='%2335E0FF' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='5' cy='26' r='3.5' fill='%23FFC83D'/%3E%3Ccircle cx='27' cy='8' r='3.5' fill='%23FF5CA8'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0B1230; --bg2:#1F3864; --card:#131C4A; --card2:#18235C; --edge:#2D3E8A; --fg:#EAF0FF; --muted:#9FB0E6;
+  --cyan:#35E0FF; --pink:#FF5CA8; --gold:#FFC83D; --lime:#3DFF9A; --violet:#A78BFA; --red:#FF6B6B; --ink:#0B1230;
+  /* board colours (used by the SVG drawing code) */
+  --grid:rgba(120,190,255,.16); --axis:#9FB4E8; --navy:var(--cyan); --blue:var(--pink); --accent:var(--gold);
+  --good:var(--lime); --bad:var(--red); --pt:#FFFFFF; --ring:#0A1128; --line:var(--edge);
+  --pc:var(--cyan);
+  --font:'Trebuchet MS','Arial Rounded MT Bold','Segoe UI',system-ui,-apple-system,sans-serif;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:radial-gradient(1200px 700px at 70% -10%, #2A3D8F 0%, transparent 60%), linear-gradient(180deg,var(--bg2) 0%, var(--bg) 55%);
+  background-color:var(--bg); color:var(--fg); font-family:var(--font); line-height:1.4; min-height:100vh;
+  padding:14px max(14px, env(safe-area-inset-right,0px)) 40px max(14px, env(safe-area-inset-left,0px)); }
+#stars { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+.wrap { position:relative; z-index:1; max-width:1160px; margin:0 auto; }
+h1,h2,.title { font-family:var(--font); font-weight:900; letter-spacing:.5px; }
+.top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.logo { font-size:1.6rem; font-weight:900; font-style:italic; color:var(--gold); text-shadow:0 0 14px rgba(255,200,61,.55), 0 3px 0 #7A5A00; }
+.logo span { color:var(--cyan); text-shadow:0 0 14px rgba(53,224,255,.6), 0 3px 0 #0F6C80; }
+.tbtn { font:inherit; font-weight:800; color:var(--fg); background:var(--card2); border:2px solid var(--edge); border-radius:10px; padding:7px 14px; cursor:pointer; box-shadow:0 4px 0 #0A1030; }
+.tbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #0A1030; }
+button:focus-visible,input:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+/* track */
+.trackbox { background:linear-gradient(180deg,#0E1744,#0A1030); border:2px solid var(--edge); border-radius:16px; padding:8px 10px 4px; box-shadow:0 6px 0 #070B22, inset 0 0 40px rgba(53,224,255,.07); }
+#track { width:100%; height:auto; display:block; overflow:visible; }
+.rocket { transition:transform 1s cubic-bezier(.3,1.3,.5,1); }
+.flame { transform-box:fill-box; transform-origin:right center; animation:flick .14s infinite alternate; }
+@keyframes flick { from { transform:scaleX(.7); } to { transform:scaleX(1.25); } }
+.pop { animation:rise 1.3s ease-out forwards; font-weight:900; paint-order:stroke; stroke:#0B1230; stroke-width:5px; }
+@keyframes rise { 0% { opacity:0; transform:translateY(8px) scale(.6); } 15% { opacity:1; transform:translateY(-6px) scale(1.2); } 100% { opacity:0; transform:translateY(-38px) scale(1); } }
+.laneglow { filter:drop-shadow(0 0 6px var(--pc)); }
+/* stage */
+.stage { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(310px,1fr); gap:16px; align-items:start; margin-top:14px; }
+@media (max-width:840px) { .stage { grid-template-columns:minmax(0,1fr); } }
+.boardwrap { background:#0A1128; border:2px solid var(--edge); border-radius:16px; padding:8px; box-shadow:0 6px 0 #070B22, 0 0 30px rgba(53,224,255,.1); }
+svg.board { width:100%; height:auto; display:block; touch-action:none; user-select:none; border-radius:10px;
+  background:radial-gradient(circle at 50% 50%, #0F1B4D 0%, #09102A 75%); }
+svg.board line[stroke="var(--navy)"],svg.board line[stroke="var(--good)"] { filter:drop-shadow(0 0 5px currentColor); }
+.panel { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.turn { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 35%,#0B1230),#131C4A); border:2px solid var(--pc); border-radius:14px; padding:9px 14px; font-weight:900; font-size:1.1rem; box-shadow:0 0 18px color-mix(in srgb,var(--pc) 45%,transparent); }
+.turn .dot { width:14px; height:14px; border-radius:50%; background:var(--pc); box-shadow:0 0 10px var(--pc); }
+.turn .tg { margin-left:auto; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+.turn .sk { font-size:.8rem; background:var(--gold); color:var(--ink); border-radius:20px; padding:2px 10px; }
+.qcard { background:linear-gradient(180deg,var(--card2),var(--card)); border:2px solid var(--edge); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; box-shadow:0 6px 0 #070B22; }
+.q { font-size:1.2rem; font-weight:800; }
+.q .eqn { font-size:1.5rem; display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; color:var(--gold); }
+.q b { color:var(--gold); }
+.fr { display:inline-flex; flex-direction:column; text-align:center; line-height:1.1; vertical-align:middle; margin:0 2px; }
+.fr span:first-child { border-bottom:2.5px solid currentColor; padding:0 4px 1px; } .fr span:last-child { padding:1px 4px 0; }
+.opts { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.opt { font:inherit; font-weight:900; font-size:1.25rem; padding:14px 8px; min-height:62px; border:0; border-radius:14px; cursor:pointer; color:var(--ink); display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:3px; transition:transform .08s; }
+.opt:nth-child(1) { background:var(--cyan); box-shadow:0 6px 0 #0F8DA3; } .opt:nth-child(2) { background:var(--gold); box-shadow:0 6px 0 #A27700; }
+.opt:nth-child(3) { background:var(--pink); box-shadow:0 6px 0 #A2305F; } .opt:nth-child(4) { background:var(--violet); box-shadow:0 6px 0 #5B43B0; }
+.opt:hover:not(:disabled) { transform:translateY(-2px); } .opt:active:not(:disabled) { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.4); }
+.opt.ok { background:var(--lime); box-shadow:0 0 0 4px #fff, 0 0 24px var(--lime); animation:pulse .5s 2; color:var(--ink); }
+.opt.no { background:#3A3F66; color:#8A93C0; box-shadow:none; animation:shake .35s; text-decoration:line-through; }
+.opt:disabled { cursor:default; }
+@keyframes pulse { 50% { transform:scale(1.07); } } @keyframes shake { 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+.step { color:var(--muted); font-weight:700; font-size:.95rem; }
+.blanks { display:flex; flex-wrap:wrap; align-items:center; gap:7px; font-size:1.35rem; font-weight:800; }
+input.bl { font:inherit; font-weight:900; font-size:1.2rem; width:80px; padding:8px 6px; text-align:center; border:3px solid var(--edge); border-radius:10px; background:#0A1128; color:var(--fg); }
+input.bl:focus { border-color:var(--cyan); }
+input.bl.ok { border-color:var(--lime); background:#0F3A2B; } input.bl.no { border-color:var(--red); background:#401A24; animation:shake .35s; }
+.row { display:flex; flex-wrap:wrap; gap:10px; }
+.btn { font:inherit; font-weight:900; font-size:1rem; padding:11px 20px; border-radius:12px; border:0; cursor:pointer; color:var(--fg); background:var(--card2); box-shadow:0 5px 0 #0A1030, inset 0 0 0 2px var(--edge); }
+.btn:active:not(:disabled) { transform:translateY(4px); box-shadow:0 1px 0 #0A1030, inset 0 0 0 2px var(--edge); }
+.btn.primary { background:var(--gold); color:var(--ink); box-shadow:0 5px 0 #A27700; }
+.btn.primary:active:not(:disabled) { box-shadow:0 1px 0 #A27700; }
+.btn.big { font-size:1.2rem; padding:14px 28px; } .btn:disabled { opacity:.4; cursor:default; }
+.fb { min-height:3em; font-weight:700; } .fb.ok { color:var(--lime); } .fb.no { color:#FF9AA2; } .fb.info { color:var(--muted); font-weight:600; }
+/* menu / end overlays */
+.over { position:fixed; inset:0; background:rgba(5,8,24,.82); display:flex; align-items:flex-start; justify-content:center; padding:16px; z-index:30; overflow-y:auto; }
+.menu { background:linear-gradient(180deg,#18235C,#0E1744); border:3px solid var(--edge); border-radius:22px; padding:26px 26px 22px; max-width:640px; width:100%; margin:auto; box-shadow:0 10px 0 #070B22, 0 0 60px rgba(53,224,255,.15); text-align:center; }
+.menu h1 { margin:0; font-size:clamp(2.2rem,7vw,3.4rem); font-style:italic; color:var(--gold); text-shadow:0 0 18px rgba(255,200,61,.6), 0 4px 0 #7A5A00; line-height:1; }
+.menu h1 span { display:block; color:var(--cyan); font-size:.55em; text-shadow:0 0 18px rgba(53,224,255,.6), 0 3px 0 #0F6C80; margin-top:4px; }
+.menu p.tag { color:var(--muted); margin:10px 0 14px; }
+.menu .rk { margin:4px auto 0; width:min(420px,90%); }
+.seg { display:flex; gap:10px; justify-content:center; margin:10px 0; flex-wrap:wrap; }
+.seg button { font:inherit; font-weight:900; font-size:1.05rem; padding:12px 18px; border-radius:14px; border:3px solid var(--edge); background:#0E1744; color:var(--fg); cursor:pointer; }
+.seg button[aria-pressed="true"] { background:var(--cyan); color:var(--ink); border-color:#fff; box-shadow:0 0 18px rgba(53,224,255,.6); }
+.seg.chips button { font-size:.9rem; padding:8px 13px; border-radius:999px; }
+.seg.chips button[aria-pressed="true"] { background:var(--gold); box-shadow:0 0 14px rgba(255,200,61,.6); }
+.menu label.lb { display:block; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:14px 0 2px; font-weight:800; }
+.names { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0; } .names.one { grid-template-columns:1fr; max-width:300px; margin-inline:auto; }
+.names input { font:inherit; font-weight:800; width:100%; padding:10px; text-align:center; border-radius:10px; border:3px solid var(--edge); background:#0A1128; color:var(--fg); }
+.names input.p1 { border-color:var(--cyan); } .names input.p2 { border-color:var(--pink); }
+.end .ttl { font-size:clamp(2rem,6vw,3rem); font-weight:900; font-style:italic; color:var(--gold); text-shadow:0 0 18px rgba(255,200,61,.6); margin:0; }
+.end .sub { margin:6px 0 14px; color:var(--muted); }
+.res { display:grid; gap:8px; margin:12px 0 16px; } .res div { background:#0A1128; border-radius:12px; padding:9px 12px; display:flex; justify-content:space-between; font-weight:800; border-left:6px solid var(--pc); }
+#confetti { position:fixed; inset:0; width:100%; height:100%; z-index:40; pointer-events:none; }
+details { margin-top:16px; color:var(--muted); } summary { cursor:pointer; font-weight:800; color:var(--cyan); }
+details ul { text-align:left; max-width:75ch; }
+[hidden] { display:none !important; }
+text { font-family:var(--font); }
+@media (prefers-reduced-motion: reduce) { .flame,.opt,.pop,.rocket { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas><canvas id="confetti"></canvas>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">LINE LAB <span>ROCKET RACE</span></div>
+    <div class="row"><button class="tbtn" id="snd" aria-pressed="true">Sound: on</button><button class="tbtn" id="menuBtn">Menu</button></div>
+  </div>
+  <div class="trackbox"><svg id="track" viewBox="0 0 900 150" role="img" aria-label="Race track"></svg></div>
+  <div class="stage">
+    <div class="boardwrap"><svg id="board" class="board" viewBox="0 0 620 620" role="img" aria-label="Coordinate grid"></svg></div>
+    <div class="panel" id="panel"></div>
+  </div>
+</div>
+
+<div class="over" id="menu"><div class="menu">
+  <h1>LINE LAB<span>ROCKET RACE</span></h1>
+  <svg class="rk" viewBox="0 0 420 70" aria-hidden="true">
+    <rect x="10" y="30" width="400" height="10" rx="5" fill="#0A1128"/><g stroke="#2D3E8A" stroke-width="2" stroke-dasharray="6 8"><line x1="20" y1="35" x2="400" y2="35"/></g>
+    <g transform="translate(90,35)"><path d="M-36,-4 L-60,0 L-36,4 Z" fill="#FFC83D"/><path d="M-30,-13 L58,-13 Q82,0 58,13 L-30,13 Z" fill="#35E0FF"/><path d="M-30,-13 L-44,-26 L-12,-13 Z M-30,13 L-44,26 L-12,13 Z" fill="#1AA5C0"/><circle cx="30" cy="0" r="6" fill="#0B1230" stroke="#fff" stroke-width="2"/></g>
+    <g transform="translate(250,35)"><path d="M-36,-4 L-58,0 L-36,4 Z" fill="#FFC83D"/><path d="M-30,-13 L58,-13 Q82,0 58,13 L-30,13 Z" fill="#FF5CA8"/><path d="M-30,-13 L-44,-26 L-12,-13 Z M-30,13 L-44,26 L-12,13 Z" fill="#C93A7C"/><circle cx="30" cy="0" r="6" fill="#0B1230" stroke="#fff" stroke-width="2"/></g>
+    <circle cx="392" cy="35" r="20" fill="#A78BFA"/><ellipse cx="392" cy="35" rx="32" ry="7" fill="none" stroke="#FFC83D" stroke-width="3"/>
+  </svg>
+  <p class="tag">Master y = mx + c to fire your rocket. First to the planet wins!</p>
+  <div class="seg" id="players"><button data-n="1" aria-pressed="true">1 Player vs Robo</button><button data-n="2" aria-pressed="false">2 Players</button></div>
+  <div class="names one" id="names"><input id="n1" class="p1" maxlength="14" placeholder="Your name" aria-label="Player 1 name"><input id="n2" class="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name" hidden></div>
+  <label class="lb">Challenges</label>
+  <div class="seg chips" id="types"></div>
+  <label class="lb">Level</label>
+  <div class="seg" id="levels"><button data-l="1" aria-pressed="true">1 · Positive slopes</button><button data-l="2" aria-pressed="false">2 · Up and down</button><button data-l="3" aria-pressed="false">3 · Fractions</button></div>
+  <div style="margin-top:16px"><button class="btn primary big" id="launch">Blast off!</button></div>
+  <details><summary>How to play</summary><ul>
+    <li>Get a question right first time to move 2 steps. Right on the second try moves 1 step.</li>
+    <li>Three first-try answers in a row gives a TURBO bonus step.</li>
+    <li>In 2 player mode you take turns on the same screen. If Player 1 reaches the planet first, Player 2 gets one last turn.</li>
+    <li>Type fractions like 2/3 or -2/3.</li></ul></details>
+</div></div>
+
+<div class="over" id="over" hidden><div class="menu end">
+  <p class="ttl" id="oTitle"></p><p class="sub" id="oSub"></p><div class="res" id="oRes"></div>
+  <div class="row" style="justify-content:center"><button class="btn primary big" id="rematch">Rematch</button><button class="btn big" id="toMenu">Menu</button></div>
+</div></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const X0=-8,X1=8,Y0=-8,Y1=8,CELL=36,PAD=22;
+const px=x=>PAD+(x-X0)*CELL, py=y=>PAD+(Y1-y)*CELL;
+const MINUS='−';
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+/* ---------- fractions ---------- */
+const mk=(n,d=1)=>{if(d<0){n=-n;d=-d;}const g=gcd(n,d)||1;return{n:n/g,d:d/g};};
+const feq=(a,b)=>a&&b&&a.n*b.d===b.n*a.d;
+const fmul=(a,b)=>mk(a.n*b.n,a.d*b.d), fadd=(a,b)=>mk(a.n*b.d+b.n*a.d,a.d*b.d), fneg=a=>mk(-a.n,a.d);
+const sg=n=>n<0?MINUS+Math.abs(n):String(n);
+function parseF(s){
+  s=String(s).trim().replace(/[−–]/g,'-').replace(/\s+/g,'').replace(/^\+/,'');
+  if(!s)return null; let m=s.match(/^(-?\d+)\/(-?\d+)$/);
+  if(m){const d=+m[2];return d?mk(+m[1],d):null;}
+  m=s.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+  if(m){const k=m[3]?m[3].length:0;let n=+(m[2]+(m[3]||''));if(m[1])n=-n;return mk(n,Math.pow(10,k));}
+  return null;
+}
+const stack=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+function fracH(f){return f.d===1?sg(f.n):(f.n<0?MINUS:'')+stack(Math.abs(f.n),f.d);}
+function termX(m){ // "mx" for y = mx + c
+  if(m.d===1){if(m.n===1)return'x';if(m.n===-1)return MINUS+'x';return sg(m.n)+'x';}
+  return(m.n<0?MINUS:'')+stack(Math.abs(m.n),m.d)+'x';
+}
+const eqH=(m,c)=>`y = ${termX(m)}${c>0?' + '+c:c<0?' '+MINUS+' '+Math.abs(c):''}`;
+function psH(x1,y1,m){
+  const L='y'+(y1>0?' '+MINUS+' '+y1:y1<0?' + '+Math.abs(y1):'');
+  let R;
+  if(x1===0)R=termX(m);
+  else{const br='(x'+(x1>0?' '+MINUS+' '+x1:' + '+Math.abs(x1))+')';
+    R=m.d===1?(m.n===1?'':m.n===-1?MINUS:sg(m.n))+br:(m.n<0?MINUS:'')+stack(Math.abs(m.n),m.d)+br;}
+  return`${L} = ${R}`;
+}
+/* ---------- line generation ---------- */
+function genLine(level){
+  for(let t=0;t<400;t++){
+    let p,q=1;
+    if(level===1)p=ri(1,4);
+    else if(level===2)p=pick([-4,-3,-2,-1,1,2,3,4,-2,-3,-1]);
+    else{q=pick([2,2,3]);p=pick([-5,-4,-3,-2,-1,1,2,3,4,5]);if(gcd(p,q)!==1)continue;}
+    const c=pick([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    const pts=[];for(let k=-8;k<=8;k++){const x=q*k,y=p*k+c;if(x>=X0&&x<=X1&&y>=Y0&&y<=Y1)pts.push({x,y});}
+    if(pts.length>=3&&pts.some(P=>P.x===0))return{m:mk(p,q),p,q,c,pts};
+  }
+}
+const onLine=(L,x,y)=>L.p*x+L.c*L.q===L.q*y;
+/* ---------- board ---------- */
+const svg=$('board');
+let view={lines:[],pts:[],dots:[]};
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e;}
+function lineEnds(m,x0,y0){
+  const k=m.n/m.d,c=[];
+  for(const x of[X0,X1]){const y=y0+k*(x-x0);if(y>=Y0-1e-9&&y<=Y1+1e-9)c.push([x,y]);}
+  for(const y of[Y0,Y1]){const x=x0+(y-y0)/k;if(x>X0+1e-9&&x<X1-1e-9)c.push([x,y]);}
+  return c.slice(0,2);
+}
+function draw(){
+  svg.replaceChildren();
+  for(let x=X0;x<=X1;x++)svg.append(el('line',{x1:px(x),y1:py(Y0),x2:px(x),y2:py(Y1),stroke:'var(--grid)','stroke-width':1}));
+  for(let y=Y0;y<=Y1;y++)svg.append(el('line',{x1:px(X0),y1:py(y),x2:px(X1),y2:py(y),stroke:'var(--grid)','stroke-width':1}));
+  svg.append(el('line',{x1:px(X0),y1:py(0),x2:px(X1),y2:py(0),stroke:'var(--axis)','stroke-width':2}));
+  svg.append(el('line',{x1:px(0),y1:py(Y0),x2:px(0),y2:py(Y1),stroke:'var(--axis)','stroke-width':2}));
+  for(let i=X0;i<=X1;i+=2)if(i){svg.append(el('text',{x:px(i),y:py(0)+16,'text-anchor':'middle','font-size':12,fill:'var(--axis)'},sg(i)));svg.append(el('text',{x:px(0)-7,y:py(i)+4,'text-anchor':'end','font-size':12,fill:'var(--axis)'},sg(i)));}
+  svg.append(el('text',{x:px(X1)-2,y:py(0)-8,'text-anchor':'end','font-size':14,'font-style':'italic',fill:'var(--axis)'},'x'));
+  svg.append(el('text',{x:px(0)+8,y:py(Y1)+12,'font-size':14,'font-style':'italic',fill:'var(--axis)'},'y'));
+  for(const L of view.lines){const e=lineEnds(L.m,L.x0,L.y0);if(e.length<2)continue;
+    svg.append(el('line',{x1:px(e[0][0]),y1:py(e[0][1]),x2:px(e[1][0]),y2:py(e[1][1]),stroke:L.color||'var(--navy)','stroke-width':L.w||3,'stroke-dasharray':L.dash||'','stroke-linecap':'round'}));}
+  for(const D of view.dots)svg.append(el('circle',{cx:px(D.x),cy:py(D.y),r:4,fill:'var(--accent)',opacity:.9}));
+  for(const P of view.pts){svg.append(el('circle',{cx:px(P.x),cy:py(P.y),r:8,fill:P.color||'var(--pt)',stroke:'var(--ring)','stroke-width':3}));
+    if(P.label)svg.append(el('text',{x:px(P.x)+12,y:py(P.y)-11,'font-size':15,'font-weight':700,fill:'var(--fg)'},P.label));}
+}
+let clickHandler=null;
+svg.addEventListener('pointerdown',e=>{
+  if(!clickHandler)return;const r=svg.getBoundingClientRect(),s=620/r.width;
+  const x=Math.round(((e.clientX-r.left)*s-PAD)/CELL+X0),y=Math.round(Y1-((e.clientY-r.top)*s-PAD)/CELL);
+  if(x>=X0&&x<=X1&&y>=Y0&&y<=Y1)clickHandler(x,y);
+});
+/* ---------- game state ---------- */
+const FINISH=12;
+const TYPES=[['read','Read the graph'],['plot','Plot it'],['ident','Find m and c'],['write','Write y = mx + c'],['findc','Find c'],['two','Two points']];
+const COL={p1:'#35E0FF',p2:'#FF5CA8',bot:'#FFA62B'};
+const G={n:1,level:1,types:TYPES.map(t=>t[0]),names:['Player 1','Player 2'],players:[],cur:0,Q:null,w:2,turn:null,bag:[],finalTurn:false,type:null,over:false,level:1};
+window.__G=G;
+const panel=$('panel');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function stats(){}
+/* ---------- sound ---------- */
+let AC=null,muted=false;
+function tone(f,d,t,v,when){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+(when||0);o.type=t||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.08,s);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+d);}catch(e){}}
+const SFX={ok:()=>[523,659,784].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.08)),ok2:()=>[440,587].forEach((f,i)=>tone(f,.14,'triangle',.08,i*.09)),bad:()=>{tone(180,.25,'sawtooth',.06);tone(140,.25,'sawtooth',.06,.12);},
+  move:()=>tone(260,.5,'sawtooth',.035),turbo:()=>[600,800,1000,1250].forEach((f,i)=>tone(f,.1,'square',.045,i*.06)),win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.1,i*.12))};
+$('snd').onclick=()=>{muted=!muted;$('snd').textContent='Sound: '+(muted?'off':'on');$('snd').setAttribute('aria-pressed',!muted);};
+/* ---------- starry background + confetti ---------- */
+(function(){const c=$('stars'),x=c.getContext('2d');let S=[];const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){c.width=innerWidth;c.height=innerHeight;S=Array.from({length:90},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.6+.3,p:Math.random()*6,s:Math.random()*.02+.005}));}
+  function frame(t){x.clearRect(0,0,c.width,c.height);for(const s of S){const a=.35+.65*Math.abs(Math.sin(s.p+t*s.s*.06));x.globalAlpha=a;x.fillStyle='#CFE3FF';x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill();}if(!calm)requestAnimationFrame(frame);}
+  addEventListener('resize',size);size();frame(0);})();
+const CF=(function(){const c=$('confetti'),x=c.getContext('2d');let P=[],run=false;
+  function size(){c.width=innerWidth;c.height=innerHeight;}addEventListener('resize',size);size();
+  function loop(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.12;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-4,-2,9,5);x.restore();});P=P.filter(p=>p.y<c.height+20);if(P.length)requestAnimationFrame(loop);else{run=false;x.clearRect(0,0,c.width,c.height);}}
+  return{burst(){size();const cols=['#35E0FF','#FF5CA8','#FFC83D','#3DFF9A','#A78BFA'];for(let i=0;i<180;i++)P.push({x:c.width/2,y:c.height*.35,vx:(Math.random()-.5)*14,vy:-Math.random()*11-3,a:Math.random()*6,va:(Math.random()-.5)*.4,c:cols[i%5]});if(!run){run=true;loop();}}};})();
+/* ---------- track ---------- */
+const TX0=70,TX1=800,TLANE=[48,104];
+const trackX=pos=>TX0+(TX1-TX0)*pos/FINISH;
+function rocketSVG(color,bot){const dark=color==='#35E0FF'?'#1AA5C0':color==='#FF5CA8'?'#C93A7C':'#C77A12';
+  return`<path class="flame" d="M-22,-5 L-40,0 L-22,5 Z" fill="#FFC83D"/><path d="M-22,-11 L12,-11 Q32,0 12,11 L-22,11 Z" fill="${color}"/><path d="M-22,-11 L-32,-21 L-10,-11 Z M-22,11 L-32,21 L-10,11 Z" fill="${dark}"/>`+
+  (bot?`<rect x="-2" y="-6" width="12" height="12" rx="2" fill="#0B1230" stroke="#fff" stroke-width="2"/><line x1="14" y1="-11" x2="14" y2="-19" stroke="#fff" stroke-width="2"/><circle cx="14" cy="-20" r="2.5" fill="#FFC83D"/>`:`<circle cx="6" cy="0" r="6" fill="#0B1230" stroke="#fff" stroke-width="2"/>`);}
+function renderTrack(){
+  const t=$('track'),n=G.players.length;let h=`<defs><radialGradient id="pg" cx="35%" cy="35%"><stop offset="0" stop-color="#C9B8FF"/><stop offset="1" stop-color="#6A4FD6"/></radialGradient></defs>`;
+  const vb=n===2?150:100;t.setAttribute('viewBox',`0 0 900 ${vb}`);
+  G.players.forEach((p,i)=>{const y=TLANE[i]+(n===1?0:0);
+    h+=`<rect x="${TX0-36}" y="${y-18}" width="${TX1-TX0+130}" height="36" rx="18" fill="#08102B" stroke="${p.color}" stroke-opacity=".5" stroke-width="2"/>`;
+    for(let k=0;k<=FINISH;k++)h+=`<circle cx="${trackX(k)}" cy="${y}" r="${k===0||k===FINISH?0:2.2}" fill="#3C4F9E"/>`;
+    h+=`<text x="${TX0-30}" y="${y-22}" font-size="13" font-weight="800" fill="${p.color}">${esc(p.name)}</text>`;
+  });
+  const py2=n===2?(TLANE[0]+TLANE[1])/2:TLANE[0];
+  h+=`<g transform="translate(${TX1+62},${py2})"><ellipse cx="0" cy="0" rx="46" ry="11" fill="none" stroke="#FFC83D" stroke-width="4" transform="rotate(-12)"/><circle r="30" fill="url(#pg)"/><path d="M-46,4 Q0,24 46,-8" fill="none" stroke="#FFC83D" stroke-width="4" transform="rotate(-12)"/></g>`;
+  G.players.forEach((p,i)=>{h+=`<g class="rocket" id="rk${i}" style="transform:translate(${trackX(p.pos)}px,${TLANE[i]}px)">${rocketSVG(p.color,p.bot)}</g>`;});
+  t.innerHTML=h;
+}
+function popup(i,text,color){const t=$('track'),p=G.players[i];const e=document.createElementNS(NS,'text');e.setAttribute('x',trackX(p.pos)+10);e.setAttribute('y',TLANE[i]-24);e.setAttribute('font-size','24');e.setAttribute('fill',color||'#FFC83D');e.setAttribute('class','pop');e.textContent=text;t.append(e);setTimeout(()=>e.remove(),1400);}
+function moveBy(i,gain,notes){const p=G.players[i];p.pos=Math.min(FINISH,p.pos+gain);const r=$('rk'+i);if(r)r.style.transform=`translate(${trackX(p.pos)}px,${TLANE[i]}px)`;
+  if(gain>0){SFX.move();popup(i,'+'+gain,p.color);}(notes||[]).forEach((nt,k)=>setTimeout(()=>{popup(i,nt+'!','#FFFFFF');SFX.turbo();},300+k*350));}
+/* ---------- panel helpers used by the question modes ---------- */
+function setFb(t,cls){const f=$('fb');if(f){f.className='fb '+(cls||'');f.innerHTML=t;}}
+function shell(tag,qHtml,body){
+  const P=G.players[G.cur];
+  const sk=P.streak>=2?`<span class="sk">Streak ${P.streak}</span>`:'';
+  panel.innerHTML=`<div class="turn" style="--pc:${P.color}"><span class="dot"></span><span>${esc(P.name)}${G.n===2?"'s turn":''}</span>${sk}<span class="tg">${tag}</span></div>`+
+   `<div class="qcard" style="border-color:${P.color}"><div class="q">${qHtml}</div>${body}<div class="fb" id="fb" aria-live="polite"></div><div class="row"><button class="btn primary" id="go" hidden>Next</button></div></div>`;
+  $('go').onclick=nextTurn;
+}
+function award(first){const P=G.players[G.cur];G.turn.n++;P.tasks++;
+  if(first===true){G.turn.gain+=G.w;G.turn.firsts++;P.streak++;P.right++;SFX.ok();}
+  else if(first==='second'){G.turn.gain+=Math.floor(G.w/2);P.streak=0;P.right++;SFX.ok2();}
+  else{P.streak=0;SFX.bad();}}
+function resolved(){
+  const P=G.players[G.cur];let gain=G.turn.gain;const notes=[];
+  if(P.streak>=3&&gain>0){gain+=1;notes.push('TURBO');}
+  
+  setTimeout(()=>moveBy(G.cur,gain,notes),450);
+  setTimeout(afterMove,450+1250);
+}
+function showNext(){const g=$('go');if(!g)return;g.hidden=false;g.textContent=G.n===2?'Pass to '+G.players[1-G.cur].name:'Next question';g.focus();}
+function afterMove(){
+  const me=G.players[G.cur];
+  if(G.n===1){
+    if(me.pos>=FINISH){end('win',0);return;}
+    const L=G.level,r=Math.random();const step=L===1?(r<.25?0:r<.8?1:2):L===2?(r<.2?0:r<.65?1:2):(r<.15?0:r<.6?1:2);
+    const bot=G.players[1];
+    if(step===0){popup(1,'stalled...','#9FB0E6');}else moveBy(1,step,[]);
+    setTimeout(()=>{if(bot.pos>=FINISH)end('lose',1);else showNext();},1100);
+  }else{
+    if(G.cur===0){if(me.pos>=FINISH)G.finalTurn=true;showNext();}
+    else{const a=G.players[0],b=G.players[1];
+      if(G.finalTurn||b.pos>=FINISH){if(a.pos>=FINISH&&b.pos>=FINISH)end('draw');else end('win',a.pos>=FINISH?0:1);}
+      else showNext();}
+  }
+}
+function nextTurn(){if(G.over)return;if(G.n===2)G.cur=1-G.cur;nextQuestion();}
+/* ---------- shared UI pieces ---------- */
+/* ---------- shared UI pieces ---------- */
+function blanksRow(parts){ // parts: array of strings or {id}
+  return`<div class="blanks">${parts.map(p=>typeof p==='string'?`<span>${p}</span>`:`<input class="bl" id="${p.id}" autocomplete="off" aria-label="${p.label||p.id}" inputmode="text">`).join('')}</div>`;
+}
+function wireEnter(ids,fn){ids.forEach(id=>{const e=$(id);if(e)e.addEventListener('keydown',ev=>{if(ev.key==='Enter')fn();});});}
+function val(id){return parseF($(id).value);}
+function mark(id,ok){const e=$(id);e.classList.remove('ok','no');e.classList.add(ok?'ok':'no');}
+function lockInputs(){panel.querySelectorAll('input').forEach(i=>i.disabled=true);const k=$('chk');if(k)k.hidden=true;}
+function optionsHtml(list){return`<div class="opts">${list.map((h,i)=>`<button class="opt" data-i="${i}">${h}</button>`).join('')}</div>`;}
+/* ---------- MODE: read the graph ---------- */
+function startRead(){
+  const L=genLine(G.level);G.Q={L};let tries=0;
+  const cands=[[mk(-L.p,L.q),L.c],[L.m,-L.c],[L.m,L.c+pick([-2,-1,1,2])],[mk(L.p,L.q),L.c>0?L.c+2:L.c-2]];
+  if(L.q===1&&L.c!==L.p&&L.p!==0)cands.unshift([mk(L.c),L.p]);
+  if(L.q!==1)cands.push([mk(L.q,L.p),L.c]);
+  const seen=new Set([L.m.n+'/'+L.m.d+'|'+L.c]),opts=[{m:L.m,c:L.c,ok:true}];
+  for(const[m,c]of shuffle(cands)){const k=m.n+'/'+m.d+'|'+c;if(seen.has(k)||opts.length>=4)continue;seen.add(k);opts.push({m,c,ok:false});}
+  let k=1;while(opts.length<4){const c=L.c+k++;const key=L.m.n+'/'+L.m.d+'|'+c;if(!seen.has(key)){seen.add(key);opts.push({m:L.m,c,ok:false});}}
+  const O=shuffle(opts);G.Q.opts=O;
+  view={lines:[{m:L.m,x0:0,y0:L.c}],pts:[],dots:L.pts};clickHandler=null;draw();
+  shell('Read the graph','Which equation matches this line?',optionsHtml(O.map(o=>eqH(o.m,o.c))));
+  setFb('Tip: where does the line cross the y-axis? Then count rise over run between the gold dots.','info');
+  panel.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    const o=O[+b.dataset.i];
+    if(o.ok){b.classList.add('ok');panel.querySelectorAll('.opt').forEach(x=>x.disabled=true);
+      award(tries===0?true:'second');setFb(`Correct. The line crosses the y-axis at ${sg(L.c)} (that's c) and has slope ${fracH(L.m)} (that's m).`,'ok');resolved();}
+    else{tries++;b.classList.add('no');b.disabled=true;
+      if(tries>=2){panel.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(O[+x.dataset.i].ok)x.classList.add('ok');});award(false);setFb(`The answer is ${eqH(L.m,L.c)}. c is where the line crosses the y-axis (${sg(L.c)}) and m is rise over run (${fracH(L.m)}).`,'no');resolved();}
+      else setFb('Not quite. Check where the line crosses the y-axis (c), then check whether the slope goes up or down.','no');}
+  });
+}
+/* ---------- MODE: plot it ---------- */
+function startPlot(){
+  const L=genLine(G.level);G.Q={L,sel:[]};let tries=0,done=false;
+  view={lines:[],pts:[],dots:[]};draw();
+  shell('Plot it',`Plot the line <span class="eqn">${eqH(L.m,L.c)}</span>`,`<div class="step">Click two points on the grid that lie on the line</div><div class="row"><button class="btn primary" id="chk" disabled>Check my line</button><button class="btn" id="clr">Clear</button></div>`);
+  setFb('Hint: x = 0 gives the y-intercept. Then use the slope to find another point.','info');
+  const upd=()=>{const s=G.Q.sel;view.pts=s.map((P,i)=>({x:P.x,y:P.y,label:'P'+(i+1)}));
+    view.lines=s.length===2&&!(s[0].x===s[1].x)?[{m:mk(s[1].y-s[0].y,s[1].x-s[0].x),x0:s[0].x,y0:s[0].y,color:'var(--blue)',dash:'7 6',w:3}]:[];
+    $('chk').disabled=s.length<2||done;draw();};
+  clickHandler=(x,y)=>{if(done)return;const s=G.Q.sel;if(s.some(P=>P.x===x&&P.y===y))return;if(s.length===2)s.shift();s.push({x,y});upd();};
+  $('clr').onclick=()=>{if(done)return;G.Q.sel=[];upd();};
+  $('chk').onclick=()=>{
+    const s=G.Q.sel;const good=s.map(P=>onLine(L,P.x,P.y));
+    if(good.every(Boolean)){done=true;view.lines=[{m:L.m,x0:0,y0:L.c,color:'var(--good)',w:4}];view.pts=s.map((P,i)=>({x:P.x,y:P.y,label:'P'+(i+1),color:'var(--good)'}));draw();
+      award(tries===0?true:'second');setFb(`Correct. Both points are on ${eqH(L.m,L.c)}.`,'ok');resolved();$('chk').disabled=true;}
+    else{tries++;
+      if(tries>=2){done=true;view.lines=[{m:L.m,x0:0,y0:L.c,color:'var(--good)',w:4}];view.pts=[{x:0,y:L.c,label:'(0, '+sg(L.c)+')',color:'var(--good)'}];draw();
+        award(false);setFb(`Here is the line. It crosses the y-axis at ${sg(L.c)}, then goes ${L.p>0?'up':'down'} ${Math.abs(L.p)} for every ${L.q} across.`,'no');resolved();$('chk').disabled=true;}
+      else{const bad=s.findIndex((P,i)=>!good[i]);setFb(`P${bad+1} is not on the line. Test it: put its x-value into ${eqH(L.m,L.c)} and see if you get its y-value.`,'no');}}
+  };
+  upd();
+}
+/* ---------- MODE: point-slope builder ---------- */
+
+/* ---------- y = mx + c modes ---------- */
+function mTxt(L){return L.q===1?sg(L.p):fracH(L.m);}
+function blankMode(tag,q,stepHtml,fields,expect,okMsg,hints,pre){
+  // fields: [ids]; expect: [fraction per id]
+  let tries=0;
+  shell(tag,q,(stepHtml||'')+pre+`<div class="row"><button class="btn primary" id="chk">Check</button></div>`);
+  setFb('Type whole numbers or fractions like 2/3. Use a minus sign for negatives.','info');
+  wireEnter(fields,()=>$('chk').click());
+  $('chk').onclick=()=>{
+    const v=fields.map(val);if(v.some(x=>!x)){setFb('Fill in every blank.','info');return;}
+    const oks=v.map((x,i)=>feq(x,expect[i]));fields.forEach((id,i)=>mark(id,oks[i]));
+    if(oks.every(Boolean)){lockInputs();award(tries===0?true:'second');setFb(okMsg,'ok');view.lines=[{m:G.Q.L.m,x0:0,y0:G.Q.L.c,color:'var(--good)',w:4}];draw();resolved();return;}
+    tries++;
+    if(tries>=2){lockInputs();fields.forEach((id,i)=>{if(!oks[i])$(id).value=expect[i].d===1?expect[i].n:expect[i].n+'/'+expect[i].d;});award(false);setFb('Answer: '+okMsg,'no');view.lines=[{m:G.Q.L.m,x0:0,y0:G.Q.L.c,color:'var(--good)',w:4}];draw();resolved();}
+    else setFb(hints(oks,v),'no');
+  };
+}
+function startIdent(){
+  const L=genLine(G.level);G.Q={L};view={lines:[],pts:[],dots:[]};clickHandler=null;draw();
+  blankMode('Slope and intercept',`Look at <span class="eqn">${eqH(L.m,L.c)}</span>`,`<div class="step">In y = mx + c, m is the slope and c is where the line crosses the y-axis.</div>`,['m','c'],[L.m,mk(L.c)],
+   `m = ${fracH(L.m)} and c = ${sg(L.c)}. The line crosses the y-axis at (0, ${sg(L.c)}).`,
+   (o)=>!o[0]&&!o[1]?'Look again: m is the number multiplying x, and c is the number added or subtracted on its own.':!o[0]?'m is the number in front of x. Check its sign.':'c is the number on its own at the end. If it is subtracted, c is negative.',
+   blanksRow(['m =',{id:'m',label:'m'},'&nbsp; c =',{id:'c',label:'c'}]));
+}
+function startWrite(){
+  const L=genLine(G.level);G.Q={L};view={lines:[],pts:[{x:0,y:L.c,label:`(0, ${sg(L.c)})`}],dots:[]};clickHandler=null;draw();
+  blankMode('Write the equation',`A line has slope <b>${mTxt(L)}</b> and crosses the y-axis at <b>(0, ${sg(L.c)})</b>.`,`<div class="step">Fill in y = mx + c. Use a minus sign in the box if c is negative.</div>`,['m','c'],[L.m,mk(L.c)],
+   `${eqH(L.m,L.c)}`,
+   (o)=>!o[0]?'m is the slope, the number that goes in front of x.':'c is the y-intercept, the y-value where x = 0. Keep its sign.',
+   blanksRow(['y =',{id:'m',label:'m'},'x +',{id:'c',label:'c'}]));
+}
+function startFindC(){
+  const L=genLine(G.level);const P=pick(L.pts.filter(p=>p.x!==0&&Math.abs(p.x)<=6));G.Q={L,P};
+  view={lines:[],pts:[{x:P.x,y:P.y,label:`(${sg(P.x)}, ${sg(P.y)})`}],dots:[]};clickHandler=null;draw();
+  blankMode('Find c',`A line with slope <b>${mTxt(L)}</b> passes through <b>(${sg(P.x)}, ${sg(P.y)})</b>. Find c.`,`<div class="step">Put the slope in y = mx + c, then substitute x and y from the point and solve for c.</div>`,['c'],[mk(L.c)],
+   `c = ${sg(L.c)}, so the equation is ${eqH(L.m,L.c)}.`,
+   ()=>'Substitute: y = mx + c. Work out m times x, then c = y minus that.',
+   blanksRow(['c =',{id:'c',label:'c'}]));
+}
+function startTwo(){
+  let L,A,B;L=genLine(G.level);const q=L.pts.filter(p=>p.x!==0);A=q[0];B=q[q.length-1];if(A===B){return startFindC();}
+  G.Q={L,A,B};view={lines:[],pts:[{x:A.x,y:A.y,label:`(${sg(A.x)}, ${sg(A.y)})`},{x:B.x,y:B.y,label:`(${sg(B.x)}, ${sg(B.y)})`}],dots:[]};clickHandler=null;draw();
+  blankMode('Two points',`Find the equation of the line through <b>(${sg(A.x)}, ${sg(A.y)})</b> and <b>(${sg(B.x)}, ${sg(B.y)})</b>.`,`<div class="step">Find the slope first (rise over run), then use a point to find c.</div>`,['m','c'],[L.m,mk(L.c)],
+   `${eqH(L.m,L.c)}`,
+   (o)=>!o[0]?'Slope = (y₂ − y₁) ÷ (x₂ − x₁). Check the order of subtraction.':'Slope is right. Now substitute one point into y = mx + c and solve for c.',
+   blanksRow(['y =',{id:'m',label:'m'},'x +',{id:'c',label:'c'}]));
+}
+/* ---------- flow ---------- */
+function nextQuestion(){
+  if(!G.bag.length){G.bag=shuffle(G.types.flatMap(t=>[t,t]));}
+  let t=G.bag.pop();if(t===G.type&&G.bag.length&&G.types.length>1){G.bag.unshift(t);t=G.bag.pop();}
+  G.type=t;G.w=2;G.turn={gain:0,firsts:0,n:0};
+  const P=G.players[G.cur];document.documentElement.style.setProperty('--pc',P.color);
+  ({read:startRead,plot:startPlot,ident:startIdent,write:startWrite,findc:startFindC,two:startTwo})[t]();
+}
+function launch(){
+  const n1=($('n1').value.trim()||(G.n===1?'You':'Player 1')),n2=($('n2').value.trim()||'Player 2');
+  try{localStorage.setItem('linelab-names',JSON.stringify([$('n1').value,$('n2').value]));}catch(e){}
+  G.players=G.n===1?[{name:n1,color:COL.p1},{name:'ROBO',color:COL.bot,bot:true}]:[{name:n1,color:COL.p1},{name:n2,color:COL.p2}];
+  G.players.forEach(p=>{p.pos=0;p.streak=0;p.right=0;p.tasks=0;});
+  G.cur=0;G.bag=[];G.finalTurn=false;G.over=false;G.type=null;
+  $('menu').hidden=true;$('over').hidden=true;renderTrack();nextQuestion();
+}
+function end(kind,w){
+  G.over=true;SFX.win();CF.burst();
+  const P=G.players;let title,sub;
+  if(kind==='draw'){title='PHOTO FINISH!';sub='Both rockets reached the planet together.';}
+  else if(kind==='lose'){title='ROBO WINS!';sub='So close. Rematch and take it back.';}
+  else{title=(G.n===1?'YOU WIN!':esc(P[w].name).toUpperCase()+' WINS!');sub='Landed on the planet.';}
+  $('oTitle').innerHTML=title;$('oSub').textContent=sub;
+  $('oRes').innerHTML=P.map(p=>p.bot?`<div style="--pc:${p.color}"><span>${esc(p.name)}</span><span>${p.pos}/${FINISH} steps</span></div>`:`<div style="--pc:${p.color}"><span>${esc(p.name)}</span><span>${p.right}/${p.tasks} right · ${p.pos}/${FINISH} steps</span></div>`).join('');
+  $('over').hidden=false;
+}
+$('rematch').onclick=launch;
+$('toMenu').onclick=$('menuBtn').onclick=()=>{$('over').hidden=true;$('menu').hidden=false;};
+/* ---------- menu ---------- */
+document.querySelectorAll('#players button').forEach(b=>b.onclick=()=>{G.n=+b.dataset.n;document.querySelectorAll('#players button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('n2').hidden=G.n===1;$('names').classList.toggle('one',G.n===1);$('n1').placeholder=G.n===1?'Your name':'Player 1';});
+document.querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{G.level=+b.dataset.l;document.querySelectorAll('#levels button').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+TYPES.forEach(([id,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.t=id;b.setAttribute('aria-pressed',true);
+  b.onclick=()=>{const on=b.getAttribute('aria-pressed')==='true';const cnt=document.querySelectorAll('#types button[aria-pressed="true"]').length;if(on&&cnt===1)return;b.setAttribute('aria-pressed',!on);
+    G.types=[...document.querySelectorAll('#types button[aria-pressed="true"]')].map(x=>x.dataset.t);};$('types').append(b);});
+try{const s=JSON.parse(localStorage.getItem('linelab-names')||'null');if(s){$('n1').value=s[0]||'';$('n2').value=s[1]||'';}}catch(e){}
+$('launch').onclick=launch;
+G.players=[{name:'You',color:COL.p1,pos:0,streak:0,right:0,tasks:0},{name:'ROBO',color:COL.bot,pos:0,bot:true,streak:0,right:0,tasks:0}];renderTrack();
+
+</script>
+</body>
+</html>
